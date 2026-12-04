@@ -1,4 +1,5 @@
 import os
+import importlib.resources as resources
 from collections import Counter
 from typing import TYPE_CHECKING, Any, Dict, List
 
@@ -33,9 +34,7 @@ class MLWorker:
         self.table_name = table_name
         self.dataset_name = dataset_name
         self.client_id = client_id
-        self.model_path: str = model_path or os.path.join(
-            PROJECT_ROOT, "crocodile", "models", "default.h5"
-        )
+        self.model_path: str | None = model_path
         self.batch_size: int = batch_size
         self.max_candidates_in_result: int = max_candidates_in_result
         self.top_n_for_type_freq: int = top_n_for_type_freq
@@ -57,7 +56,16 @@ class MLWorker:
     def load_ml_model(self) -> "Model":
         from tensorflow.keras.models import load_model  # Local import as in original code
 
-        return load_model(self.model_path)
+        if self.model_path:
+            return load_model(self.model_path)
+
+        try:
+            model_ref = resources.files("crocodile").joinpath("models", "default.h5")
+            with resources.as_file(model_ref) as model_path:
+                return load_model(model_path)
+        except Exception:
+            fallback_path = os.path.join(PROJECT_ROOT, "crocodile", "models", "default.h5")
+            return load_model(fallback_path)
 
     def run(self, global_type_counts: Dict[Any, Counter]) -> None:
         """Process candidates directly from input_collection"""
